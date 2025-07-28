@@ -1,0 +1,462 @@
+import React, { useState, useEffect } from 'react';
+
+// Main App component
+const App = () => {
+  // State to store the list of monitoring entries
+  const [monitoringEntries, setMonitoringEntries] = useState([]);
+  // State to store the unique analyst names loaded from the CSV
+  const [analystNames, setAnalystNames] = useState([]);
+
+  // Fetch analyst names from the CSV file on component mount
+  useEffect(() => {
+    // This part simulates fetching data from the CSV.
+    // In a real application, you might fetch this from an API or a static file.
+    // For this demonstration, we hardcode the names extracted from the CSV.
+    const fetchedNames = [
+      "OHENEBA KWAKU ANOKYE MANU",
+      "MARIAN MANU BOAFO",
+      "CRYSTAL AGYEIWAA AMANKWAA",
+      "AKWASI BOATENG SARKODIE",
+      "DESMOND ANDOH MENSAH",
+      "EMMANUEL OPOKU NYARKO"
+    ];
+    setAnalystNames(fetchedNames);
+  }, []);
+
+  // Function to add a new entry to the list
+  const addMonitoringEntry = (entry) => {
+    setMonitoringEntries((prevEntries) => [...prevEntries, entry]);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 p-4 sm:p-6 lg:p-8 font-inter">
+      {/* Header */}
+      <header className="bg-white shadow-md rounded-lg p-4 mb-6">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 text-center">
+          SOC Analyst Monitoring Dashboard
+        </h1>
+        <p className="text-center text-gray-600 mt-2">
+          Record and review your daily security monitoring activities.
+        </p>
+      </header>
+
+      <main className="flex flex-col lg:flex-row gap-6">
+        {/* Monitoring Data Input Form */}
+        <div className="lg:w-1/3 bg-white shadow-md rounded-lg p-6">
+          <h2 className="text-xl sm:text-2xl font-semibold text-gray-700 mb-4">
+            New Monitoring Entry
+          </h2>
+          {/* Pass analystNames to the MonitoringForm component */}
+          <MonitoringForm onAddEntry={addMonitoringEntry} analystNames={analystNames} />
+        </div>
+
+        {/* Display Submitted Monitoring Data */}
+        <div className="lg:w-2/3 bg-white shadow-md rounded-lg p-6 overflow-x-auto">
+          <h2 className="text-xl sm:text-2xl font-semibold text-gray-700 mb-4">
+            Submitted Monitoring Data
+          </h2>
+          <MonitoringTable entries={monitoringEntries} />
+        </div>
+      </main>
+    </div>
+  );
+};
+
+// MonitoringForm component for data input
+const MonitoringForm = ({ onAddEntry, analystNames }) => {
+  // State for each form field, pre-setting analystName if available
+  const [analystName, setAnalystName] = useState(analystNames.length > 0 ? analystNames[0] : '');
+  const [dateTime, setDateTime] = useState('');
+  // Initial log sources, with Alienvault USM as default
+  const [availableLogSources, setAvailableLogSources] = useState(['Alienvault USM', 'Splunk', 'ELK', 'Other']);
+  const [logSource, setLogSource] = useState('Alienvault USM'); // Default log source
+  const [newLogSource, setNewLogSource] = useState(''); // State for new custom log source
+  const [showNewLogSourceInput, setShowNewLogSourceInput] = useState(false); // Controls visibility of new log source input
+
+  const [alertId, setAlertId] = useState('');
+  const [severity, setSeverity] = useState('Low');
+  const [status, setStatus] = useState('New');
+  const [description, setDescription] = useState('');
+  const [actionsTaken, setActionsTaken] = useState('');
+  // New states for Alarms Investigated and Alarms Resolved (now text areas)
+  const [alarmsInvestigated, setAlarmsInvestigated] = useState('');
+  const [alarmsResolved, setAlarmsResolved] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  // Update analystName state if analystNames prop changes (e.g., after data loads)
+  useEffect(() => {
+    if (analystNames.length > 0 && !analystName) {
+      setAnalystName(analystNames[0]);
+    }
+  }, [analystNames, analystName]);
+
+  // Handle change for log source dropdown
+  const handleLogSourceChange = (e) => {
+    const selectedValue = e.target.value;
+    if (selectedValue === 'addNew') {
+      setShowNewLogSourceInput(true);
+      setLogSource(''); // Clear current logSource to force new input
+    } else {
+      setShowNewLogSourceInput(false);
+      setLogSource(selectedValue);
+      setNewLogSource(''); // Clear new log source input if not adding new
+    }
+  };
+
+  // Handle form submission
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setErrorMessage(''); // Clear previous errors
+
+    let finalLogSource = logSource;
+    if (showNewLogSourceInput) {
+      finalLogSource = newLogSource;
+    }
+
+    // Basic validation
+    if (!analystName || !dateTime || !finalLogSource || !alertId || !description || !actionsTaken || !alarmsInvestigated || !alarmsResolved) {
+      setErrorMessage('Please fill in all required fields.');
+      return;
+    }
+
+    // If a new log source was added, include it in the available options for future entries in this session
+    if (showNewLogSourceInput && newLogSource && !availableLogSources.includes(newLogSource)) {
+      setAvailableLogSources((prevSources) => [...prevSources, newLogSource]);
+    }
+
+    // Create a new entry object
+    const newEntry = {
+      id: Date.now(), // Unique ID for the entry
+      analystName,
+      dateTime,
+      logSource: finalLogSource,
+      alertId,
+      severity,
+      status,
+      description,
+      actionsTaken,
+      alarmsInvestigated, // Include new fields
+      alarmsResolved,     // Include new fields
+    };
+
+    // Add the new entry via the prop function
+    onAddEntry(newEntry);
+
+    // Clear the form fields, resetting analystName to the first option and logSource to default
+    setAnalystName(analystNames.length > 0 ? analystNames[0] : '');
+    setDateTime('');
+    setLogSource('Alienvault USM'); // Reset to default
+    setNewLogSource('');
+    setShowNewLogSourceInput(false);
+    setAlertId('');
+    setSeverity('Low');
+    setStatus('New');
+    setDescription('');
+    setActionsTaken('');
+    setAlarmsInvestigated(''); // Reset new fields
+    setAlarmsResolved('');     // Reset new fields
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {errorMessage && (
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+          <strong className="font-bold">Error!</strong>
+          <span className="block sm:inline"> {errorMessage}</span>
+        </div>
+      )}
+
+      {/* Analyst Name - now a select dropdown */}
+      <div>
+        <label htmlFor="analystName" className="block text-sm font-medium text-gray-700">
+          Analyst Name <span className="text-red-500">*</span>
+        </label>
+        <select
+          id="analystName"
+          className="mt-1 block w-full pl-3 pr-10 py-2 text-base border border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm"
+          value={analystName}
+          onChange={(e) => setAnalystName(e.target.value)}
+          required
+        >
+          {analystNames.length === 0 && <option value="">Loading names...</option>}
+          {analystNames.map((name, index) => (
+            <option key={index} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Date/Time */}
+      <div>
+        <label htmlFor="dateTime" className="block text-sm font-medium text-gray-700">
+          Date & Time <span className="text-red-500">*</span>
+        </label>
+        <input
+          type="datetime-local"
+          id="dateTime"
+          className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+          value={dateTime}
+          onChange={(e) => setDateTime(e.target.value)}
+          required
+        />
+      </div>
+
+      {/* Log Source - now a select with "Add New" option */}
+      <div>
+        <label htmlFor="logSource" className="block text-sm font-medium text-gray-700">
+          Log Source <span className="text-red-500">*</span>
+        </label>
+        <select
+          id="logSource"
+          className="mt-1 block w-full pl-3 pr-10 py-2 text-base border border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm"
+          value={showNewLogSourceInput ? 'addNew' : logSource}
+          onChange={handleLogSourceChange}
+          required
+        >
+          {availableLogSources.map((source, index) => (
+            <option key={index} value={source}>
+              {source}
+            </option>
+          ))}
+          <option value="addNew">Add New...</option>
+        </select>
+        {showNewLogSourceInput && (
+          <input
+            type="text"
+            className="mt-2 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            placeholder="Enter new log source"
+            value={newLogSource}
+            onChange={(e) => setNewLogSource(e.target.value)}
+            required
+          />
+        )}
+      </div>
+
+      {/* Alert ID/Incident ID */}
+      <div>
+        <label htmlFor="alertId" className="block text-sm font-medium text-gray-700">
+          Alert ID / Incident ID <span className="text-red-500">*</span>
+        </label>
+        <input
+          type="text"
+          id="alertId"
+          className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+          value={alertId}
+          onChange={(e) => setAlertId(e.target.value)}
+          required
+        />
+      </div>
+
+      {/* Severity */}
+      <div>
+        <label htmlFor="severity" className="block text-sm font-medium text-gray-700">
+          Severity <span className="text-red-500">*</span>
+        </label>
+        <select
+          id="severity"
+          className="mt-1 block w-full pl-3 pr-10 py-2 text-base border border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm"
+          value={severity}
+          onChange={(e) => setSeverity(e.target.value)}
+          required
+        >
+          <option value="Low">Low</option>
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+          <option value="Critical">Critical</option>
+        </select>
+      </div>
+
+      {/* Status */}
+      <div>
+        <label htmlFor="status" className="block text-sm font-medium text-gray-700">
+          Status <span className="text-red-500">*</span>
+        </label>
+        <select
+          id="status"
+          className="mt-1 block w-full pl-3 pr-10 py-2 text-base border border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          required
+        >
+          <option value="New">New</option>
+          <option value="Investigating">Investigating</option>
+          <option value="Resolved">Resolved</option>
+          <option value="False Positive">False Positive</option>
+        </select>
+      </div>
+
+      {/* Alarms Investigated - now a textarea */}
+      <div>
+        <label htmlFor="alarmsInvestigated" className="block text-sm font-medium text-gray-700">
+          Alarms Investigated <span className="text-red-500">*</span>
+        </label>
+        <textarea
+          id="alarmsInvestigated"
+          rows="3"
+          className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+          value={alarmsInvestigated}
+          onChange={(e) => setAlarmsInvestigated(e.target.value)}
+          placeholder="Describe the investigation steps for the alarms."
+          required
+        ></textarea>
+      </div>
+
+      {/* Alarms Resolved - now a textarea */}
+      <div>
+        <label htmlFor="alarmsResolved" className="block text-sm font-medium text-gray-700">
+          Alarms Resolved <span className="text-red-500">*</span>
+        </label>
+        <textarea
+          id="alarmsResolved"
+          rows="3"
+          className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+          value={alarmsResolved}
+          onChange={(e) => setAlarmsResolved(e.target.value)}
+          placeholder="Describe how the alarms were resolved."
+          required
+        ></textarea>
+      </div>
+
+      {/* Description/Notes */}
+      <div>
+        <label htmlFor="description" className="block text-sm font-medium text-gray-700">
+          Description / Notes <span className="text-red-500">*</span>
+        </label>
+        <textarea
+          id="description"
+          rows="3"
+          className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Detailed observations about the alert/incident."
+          required
+        ></textarea>
+      </div>
+
+      {/* Actions Taken */}
+      <div>
+        <label htmlFor="actionsTaken" className="block text-sm font-medium text-gray-700">
+          Actions Taken <span className="text-red-500">*</span>
+        </label>
+        <textarea
+          id="actionsTaken"
+          rows="3"
+          className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+          value={actionsTaken}
+          onChange={(e) => setActionsTaken(e.target.value)}
+          placeholder="Steps taken to investigate and resolve."
+          required
+        ></textarea>
+      </div>
+
+      {/* Submit Button */}
+      <button
+        type="submit"
+        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md shadow-sm transition duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+      >
+        Add Entry
+      </button>
+    </form>
+  );
+};
+
+// MonitoringTable component to display submitted data
+const MonitoringTable = ({ entries }) => {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-gray-200">
+      {entries.length === 0 ? (
+        <p className="p-4 text-gray-500 text-center">No monitoring data submitted yet.</p>
+      ) : (
+        <table className="min-w-full divide-y divide-gray-200">
+          <thead className="bg-gray-50">
+            <tr>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Analyst
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Date/Time
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Log Source
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Alert ID
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Severity
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Status
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Alarms Investigated
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Alarms Resolved
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Description
+              </th>
+              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Actions Taken
+              </th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-200">
+            {entries.map((entry) => (
+              <tr key={entry.id}>
+                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                  {entry.analystName}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  {new Date(entry.dateTime).toLocaleString()}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  {entry.logSource}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  {entry.alertId}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                    entry.severity === 'Critical' ? 'bg-red-100 text-red-800' :
+                    entry.severity === 'High' ? 'bg-orange-100 text-orange-800' :
+                    entry.severity === 'Medium' ? 'bg-yellow-100 text-yellow-800' :
+                    'bg-green-100 text-green-800'
+                  }`}>
+                    {entry.severity}
+                  </span>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                    entry.status === 'New' ? 'bg-blue-100 text-blue-800' :
+                    entry.status === 'Investigating' ? 'bg-purple-100 text-purple-800' :
+                    entry.status === 'Resolved' ? 'bg-green-100 text-green-800' :
+                    'bg-gray-100 text-gray-800'
+                  }`}>
+                    {entry.status}
+                  </span>
+                </td>
+                <td className="px-6 py-4 text-sm text-gray-500 max-w-xs overflow-hidden text-ellipsis">
+                  {entry.alarmsInvestigated}
+                </td>
+                <td className="px-6 py-4 text-sm text-gray-500 max-w-xs overflow-hidden text-ellipsis">
+                  {entry.alarmsResolved}
+                </td>
+                <td className="px-6 py-4 text-sm text-gray-500 max-w-xs overflow-hidden text-ellipsis">
+                  {entry.description}
+                </td>
+                <td className="px-6 py-4 text-sm text-gray-500 max-w-xs overflow-hidden text-ellipsis">
+                  {entry.actionsTaken}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+};
+
+export default App;
